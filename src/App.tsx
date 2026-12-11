@@ -1097,14 +1097,13 @@ function App() {
       const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sid);
       
       // 2. Log the exact Supabase query description / structure used to find the store.
-      // 3. Verify whether it searches by: store_id, id, qr_code, access_code
+      // 3. The resolver searches by store_id, id and qr_code (old links with an access code still open).
       console.log(`[StoreFlow QR] Constructing query for store ID "${sid}":`);
       console.log(` - Searching stores.store_id (text) for "${sid}"`);
       if (isUuid) {
         console.log(` - Searching stores.id (UUID) for "${sid}"`);
       }
       console.log(` - Searching stores.qr_code for matches containing "${sid}"`);
-      console.log(` - Searching stores.access_code for "${sid}"`);
 
       const { store: storeData, error: storeErr } = await resolvePublicStore(sid);
       if (requestId !== storeLoadRequestRef.current) return;
@@ -1123,7 +1122,7 @@ function App() {
         // Clear cart items that belong to other stores
         setCart(prev => prev.filter(item => item.product.store_id === storeData.id));
         // Sync browser URL to represent the active store (so refreshes work)
-        const storeSlug = storeData.store_id || storeData.access_code || storeData.id;
+        const storeSlug = storeData.store_id || storeData.id;
         const targetPath = `/s/${storeSlug}`;
         const historyState = { screen: 'store', storeId: storeData.id, storeRef: storeSlug };
         if (window.location.pathname === targetPath) {
