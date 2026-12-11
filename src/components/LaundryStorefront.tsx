@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useState, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase } from '../supabase';
 import { safeGetItem, safeSetItem } from '../utils/safeStorage';
@@ -32,7 +32,10 @@ type LaundryOrderResult = {
   order_items: Array<{ item_name: string; quantity: number; price: number; subtotal: number }>;
 };
 
+export type LaundryCartHandle = { openCart: () => boolean };
+
 interface Props {
+  cartRef: Ref<LaundryCartHandle>;
   store: any;
   onOrderPlaced: (order: LaundryOrderResult) => void;
   onOpenOrders: () => void;
@@ -70,7 +73,7 @@ function caseInsensitivePrice(record: Record<string, unknown> | undefined, name:
   return Number.isFinite(value) && value >= 0 ? value : null;
 }
 
-export default function LaundryStorefront({ store, onOrderPlaced, onOpenOrders }: Props) {
+export default function LaundryStorefront({ cartRef, store, onOrderPlaced, onOpenOrders }: Props) {
   const data = store?.data || {};
   const template = data.businessTemplate || data.business_template || {};
   const pricing = data.laundryPricing || template.laundryPricing || {};
@@ -97,6 +100,14 @@ export default function LaundryStorefront({ store, onOrderPlaced, onOpenOrders }
   const [receipt, setReceipt] = useState<LaundryOrderResult | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutStep, setCheckoutStep] = useState<'cart' | 'checkout'>('cart');
+
+  const openCart = useCallback(() => {
+    if (!garmentTypes.length || receipt) return false;
+    setCheckoutStep('cart');
+    setCartOpen(true);
+    return true;
+  }, [garmentTypes.length, receipt]);
+  useImperativeHandle(cartRef, () => ({ openCart }), [openCart]);
 
   useEffect(() => {
     if (!offerings.length) {
@@ -256,7 +267,7 @@ export default function LaundryStorefront({ store, onOrderPlaced, onOpenOrders }
       </div>
 
       {view === 'record' && lines.length > 0 && createPortal(
-        <button type="button" onClick={() => { setCheckoutStep('cart'); setCartOpen(true); }} className="fixed bottom-20 left-4 right-4 z-40 mx-auto flex max-w-2xl items-center justify-between rounded-full border border-white/5 bg-[#1A1C1E] px-6 py-4 text-white shadow-2xl active:scale-[0.98]">
+        <button type="button" onClick={openCart} className="fixed bottom-20 left-4 right-4 z-40 mx-auto flex max-w-2xl items-center justify-between rounded-full border border-white/5 bg-[#1A1C1E] px-6 py-4 text-white shadow-2xl active:scale-[0.98]">
           <span className="flex items-center gap-3"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#FFD23F] font-mono text-[11px] font-black text-zinc-950">{pieces}</span><span className="text-sm font-black uppercase tracking-wider text-white">View Cart</span></span>
           <span className="flex items-center gap-1.5"><span className="text-sm font-black text-[#FFD23F]">{total > 0 && allSelectedLinesPriced ? `₦${total.toLocaleString()}` : 'Review order'}</span><span className="material-symbols-outlined text-lg font-bold text-[#FFD23F]">arrow_forward</span></span>
         </button>, document.body
@@ -264,12 +275,13 @@ export default function LaundryStorefront({ store, onOrderPlaced, onOpenOrders }
 
       {cartOpen && createPortal(
         <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/65 backdrop-blur-sm" onClick={() => setCartOpen(false)}>
-          <div className="max-h-[88vh] w-full max-w-2xl overflow-hidden rounded-t-3xl bg-white text-[#1A1C1E] shadow-2xl dark:bg-zinc-900 dark:text-zinc-100" onClick={event => event.stopPropagation()}>
+          <div role="dialog" aria-modal="true" aria-label={checkoutStep === 'cart' ? 'Laundry cart' : 'Laundry checkout'} className="max-h-[88vh] w-full max-w-2xl overflow-hidden rounded-t-3xl bg-white text-[#1A1C1E] shadow-2xl dark:bg-zinc-900 dark:text-zinc-100" onClick={event => event.stopPropagation()}>
             <div className="mx-auto mt-3 h-1 w-12 rounded-full bg-gray-200 dark:bg-zinc-700" />
             {checkoutStep === 'cart' ? (
               <div className="flex max-h-[84vh] flex-col p-6">
-                <div className="flex items-center justify-between"><div><div className="flex items-center gap-3"><h2 className="text-lg font-black">My Cart ({pieces})</h2><button type="button" onClick={() => { setClothes({}); setCartOpen(false); }} className="text-xs font-bold text-red-600 dark:text-red-400">Clear All</button></div><p className="mt-1 text-xs text-gray-400 dark:text-zinc-400">{selected?.name || 'Laundry service'}</p></div><button type="button" onClick={() => setCartOpen(false)} className="flex h-9 w-9 items-center justify-center rounded-full bg-gray-100 text-[#1A1C1E] dark:bg-zinc-800 dark:text-white"><span className="material-symbols-outlined text-lg">close</span></button></div>
+                <div className="flex items-center justify-between"><div><div className="flex items-center gap-3"><h2 className="text-lg font-black">My Cart ({pieces})</h2><button type="button" onClick={() => { setClothes({}); setCartOpen(false); }} disabled={!pieces} className="text-xs font-bold text-red-600 disabled:hidden dark:text-red-400">Clear All</button></div><p className="mt-1 text-xs text-gray-400 dark:text-zinc-400">{selected?.name || 'Laundry service'}</p></div><button type="button" onClick={() => setCartOpen(false)} className="flex h-9 w-9 items-center justify-center rounded-full bg-gray-100 text-[#1A1C1E] dark:bg-zinc-800 dark:text-white"><span className="material-symbols-outlined text-lg">close</span></button></div>
                 <div className="mt-4 flex-1 space-y-4 overflow-y-auto pr-1 py-2">
+                  {!pieces && <p className="text-sm text-gray-500 dark:text-zinc-400">Your laundry cart is empty. Add an item to get started.</p>}
                   {lines.map(line => (
                     <div key={line.garment} className="flex items-center gap-4 border-b border-gray-100 pb-4 last:border-b-0 dark:border-zinc-800">
                       <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-gray-100 bg-gray-50 text-gray-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"><span className="material-symbols-outlined">dry_cleaning</span></div>
@@ -278,7 +290,7 @@ export default function LaundryStorefront({ store, onOrderPlaced, onOpenOrders }
                     </div>
                   ))}
                 </div>
-                <div className="mt-4 border-t border-gray-100 pt-4 dark:border-zinc-800"><div className="mb-2 flex justify-between text-xs font-bold text-gray-400"><span>Subtotal</span><span>{total > 0 && allSelectedLinesPriced ? `₦${total.toLocaleString()}` : 'To be confirmed'}</span></div><div className="mb-3 flex justify-between text-xs font-bold text-gray-400"><span>Delivery Fee</span><span>{fulfillment === 'delivery' ? 'Confirmed at checkout' : 'FREE'}</span></div><div className="mb-5 flex items-center justify-between border-t border-gray-100 pt-3 text-base font-black dark:border-zinc-800"><span>Total</span><span>{total > 0 && allSelectedLinesPriced ? `₦${total.toLocaleString()}` : 'To be confirmed'}</span></div><button type="button" onClick={() => setCheckoutStep('checkout')} className="w-full rounded-full bg-black py-4 text-xs font-black uppercase tracking-wider text-[#FFD23F]">Continue to Checkout</button></div>
+                <div hidden={!pieces} className="mt-4 border-t border-gray-100 pt-4 dark:border-zinc-800"><div className="mb-2 flex justify-between text-xs font-bold text-gray-400"><span>Subtotal</span><span>{total > 0 && allSelectedLinesPriced ? `₦${total.toLocaleString()}` : 'To be confirmed'}</span></div><div className="mb-3 flex justify-between text-xs font-bold text-gray-400"><span>Delivery Fee</span><span>{fulfillment === 'delivery' ? 'Confirmed at checkout' : 'FREE'}</span></div><div className="mb-5 flex items-center justify-between border-t border-gray-100 pt-3 text-base font-black dark:border-zinc-800"><span>Total</span><span>{total > 0 && allSelectedLinesPriced ? `₦${total.toLocaleString()}` : 'To be confirmed'}</span></div><button type="button" onClick={() => setCheckoutStep('checkout')} disabled={!pieces} className="w-full rounded-full bg-black py-4 text-xs font-black uppercase tracking-wider text-[#FFD23F]">Continue to Checkout</button></div>
               </div>
             ) : (
               <div className="max-h-[84vh] overflow-y-auto p-5">

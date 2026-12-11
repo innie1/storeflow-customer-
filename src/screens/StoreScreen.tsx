@@ -1,11 +1,11 @@
-import { useMemo } from 'react';
+import { useMemo, type Ref } from 'react';
 import type { Product } from '../types';
 import {
   isLogoImageUrl, getStoreBusinessTypeLabel, getStoreBusinessType, isServiceStore,
 } from '../lib/storeIdentity';
 import StoreBrandMark from '../components/StoreBrandMark';
 import ProductImageWithFallback from '../components/ProductImageWithFallback';
-import LaundryStorefront from '../components/LaundryStorefront';
+import LaundryStorefront, { type LaundryCartHandle } from '../components/LaundryStorefront';
 import StoreReviewsModal from '../components/StoreReviewsModal';
 import TrackOrderLookup from '../components/TrackOrderLookup';
 
@@ -86,6 +86,7 @@ interface StoreScreenProps {
   startScanner: () => void;
   handleVoiceSearch: () => void;
   handleLaundryOrderPlaced: (order: any) => void;
+  laundryCartRef: Ref<LaundryCartHandle>;
 }
 
 export default function StoreScreen(props: StoreScreenProps) {
@@ -646,6 +647,7 @@ export default function StoreScreen(props: StoreScreenProps) {
 
               {getStoreBusinessType(store) === 'laundry' ? (
                 <LaundryStorefront
+                  cartRef={props.laundryCartRef}
                   store={store}
                   onOrderPlaced={handleLaundryOrderPlaced}
                   onOpenOrders={() => { navigateToScreen('history'); loadOrdersHistory(); }}

@@ -23,6 +23,7 @@ import ExploreScreen from './screens/ExploreScreen';
 import ItsMeScreen from './screens/ItsMeScreen';
 import HomeScreen from './screens/HomeScreen';
 import StoreScreen from './screens/StoreScreen';
+import type { LaundryCartHandle } from './components/LaundryStorefront';
 import CartDrawer from './screens/CartDrawer';
 // STOREFLOW_SHARED_STORE_RESOLVER_V1
 
@@ -442,6 +443,12 @@ function App() {
   // Cart & Modal
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  // Laundry uses garment quantities in its storefront, not the product cart.
+  const laundryCartRef = useRef<LaundryCartHandle | null>(null);
+  const openNavigationCart = () => {
+    if (screen === 'store' && laundryCartRef.current?.openCart()) return;
+    setIsCartOpen(true);
+  };
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
   // Onboarding first launch detection
@@ -3433,6 +3440,7 @@ const storefrontNoun = serviceBusiness ? 'Services' : 'Products';
           startScanner={startScanner}
           handleVoiceSearch={handleVoiceSearch}
           handleLaundryOrderPlaced={handleLaundryOrderPlaced}
+          laundryCartRef={laundryCartRef}
         />
       )}
       {/* ─── 7. Order Tracking timeline ─── */}
@@ -4030,7 +4038,7 @@ const storefrontNoun = serviceBusiness ? 'Services' : 'Products';
               <span className="absolute -top-1 -right-2 bg-[#FFD23F] text-slate-950 text-[9px] w-4 h-4 flex items-center justify-center rounded-full font-black shadow-sm">{activeOrdersCount}</span>
             )}
           </button>
-          <button onClick={() => setIsCartOpen(true)} className="flex flex-col items-center justify-center text-gray-400 dark:text-zinc-400 font-semibold hover:text-[#1A1C1E] dark:hover:text-zinc-100 relative cursor-pointer">
+          <button onClick={openNavigationCart} className="flex flex-col items-center justify-center text-gray-400 dark:text-zinc-400 font-semibold hover:text-[#1A1C1E] dark:hover:text-zinc-100 relative cursor-pointer">
             <span className="material-symbols-outlined text-xl">shopping_cart</span>
             <span className="text-[10px] font-semibold mt-1">Cart</span>
             {totalItemsCount > 0 && (
