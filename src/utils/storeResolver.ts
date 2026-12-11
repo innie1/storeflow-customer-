@@ -1,11 +1,12 @@
 import { supabase, normalizeStoreServices } from '../supabase';
 
-export const PUBLIC_STORE_COLUMNS = 'id, store_id, business_name, currency, country, state, city, address, phone, email, logo, subscription_status, data, access_code, qr_code';
+// The shop's access code is the owner's key, so the public answer no longer
+// carries it. Shops are known by their id and public Store ID (SF-XXXXXX).
+export const PUBLIC_STORE_COLUMNS = 'id, store_id, business_name, currency, country, state, city, address, phone, email, logo, subscription_status, data, qr_code';
 
 export type PublicStoreRecord = {
   id: string;
   store_id?: string | null;
-  access_code?: string | null;
   business_name?: string | null;
   currency?: string | null;
   country?: string | null;
@@ -56,9 +57,7 @@ export function matchesPublicStoreReference(store: PublicStoreRecord | any, valu
   const candidates = [
     store.id,
     store.store_id,
-    store.access_code,
     store.data?.storeId,
-    store.data?.accessCode,
     store.data?.profile?.uniqueCode,
   ].filter(Boolean).map((candidate: any) => String(candidate).trim().toUpperCase());
 

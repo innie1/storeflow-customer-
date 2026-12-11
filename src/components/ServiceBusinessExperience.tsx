@@ -38,7 +38,6 @@ type Offering = {
 type StoreRecord = {
   id: string;
   store_id?: string;
-  access_code?: string;
   business_name?: string;
   currency?: string;
   country?: string;
